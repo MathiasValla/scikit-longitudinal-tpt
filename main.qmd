@@ -8,6 +8,9 @@ format:
     output-file: paper.pdf
     keep-tex: true
     fig-format: pdf
+    include-in-header:
+      text: |
+        \AtBeginEnvironment{CSLReferences}{\small}
 ---
 
 # Introduction
@@ -59,10 +62,12 @@ following the earlier split rules.
 
 The Python estimators take **one response per subject**. In the case
 study, we give each patient a single label $Z_i$ for a future event after
-a common prediction date $L$. We estimate $\Pr(Z=1\mid X_{\le L})$ by
-routing each patient to a leaf and reporting the fraction of training
-patients there who had the event. Two patients can reach their leaves
-using different visits, but the outcome window is the same for both.
+a common prediction date $L$. Let $C$ denote membership in the
+complete-endpoint cohort defined in @sec-cohort. We estimate
+$\Pr(Z=1\mid X_{\le L},C)$ by routing each patient to a leaf and reporting
+the fraction of training patients there who had the event. Two patients
+can reach their leaves using different visits, but the outcome window is
+the same for both.
 
 ## Impurity and the duration branch
 
@@ -106,23 +111,23 @@ gives earlier visits more weight in the split search.
 
 ## Scope of the theoretical guarantee
 
-The consistency result of @valla2026consistency is about the subtrees
-that a growing TpT actually forms. Their regression analysis uses
-TpT-$\alpha$, which requires each ordinary child to keep at least a
-fraction $\alpha$ of the parent's observations. The proof follows
-*record-high times*, where the best penalized gain exceeds the gains at all
-later times. A1 requires a positive gap above the later competitors. A2
-requires the empirical gain peaks at those times and at their best later
-competitors to approach the corresponding envelope values as the node
-grows.
+The consistency result of @valla2026consistency concerns the regression
+subtrees that a growing TpT actually forms. It uses a specific stopping
+rule and follows *record-high times*, where the best penalized gain
+exceeds the gains at all later times. The assumptions detailed in
+@valla2026consistency specify the separation and convergence conditions
+needed at those times.
 
-**Theorem 1 (Valla and Milhaud, 2026).** Suppose A1 and A2 hold, the
-TpT-$\alpha$ rule is used, and the fixed-time target has the conditional
+**Theorem 1 (Valla and Milhaud, 2026).** Under the assumptions detailed in
+@valla2026consistency and the specific stopping rule used there, suppose
+the fixed-time target has the conditional
 bounded-variation approximation and sub-Gaussian noise conditions used in
 the CART oracle bound [@klusowski2024cart]. Fix a record-high time $t_k$
-with positive probability of continued observation. If the $t_k$-subtree
-forms with probability tending to one and the approximation and variance
-terms in the oracle bound converge to zero in $L^1$, then
+with positive probability of continued observation. Use the predictor
+$\widehat f_{t_k,K(t_k)}$ of the largest realized $t_k$-subtree component,
+set to zero when no such component forms. If a component forms with
+probability tending to one and its approximation and variance terms in
+the oracle bound converge to zero in $L^1$, then
 
 $$
 \mathbb E\!\left[
@@ -166,7 +171,8 @@ branches and restores the winning split's partition and duration
 statistics. We check each fitted tree by sending the training records
 through it again and comparing the observed leaf counts and class
 proportions with the stored ones. The correction is specific to the
-article and to absent trailing visits.
+article and to absent trailing visits. The example allows absent trailing
+visits, not missing biomarker values within a recorded visit.
 
 The [article repository](https://github.com/MathiasValla/scikit-longitudinal-tpt)
 contains the data snapshot, the analysis code and the build helper. The
@@ -186,7 +192,7 @@ Freitas are the authors of the original library [@provost2025sklong].
 
 # Case study: predicting death or transplant from earlier visits {#sec-case-study}
 
-## Cohort and outcome
+## Cohort and outcome {#sec-cohort}
 
 The public `pbcseq` data contain 1,945 visits for the 312 randomized
 participants in a Mayo Clinic trial on primary biliary cholangitis
@@ -328,12 +334,25 @@ at index 4 exceeds 3.415, the next question uses bilirubin at index 5.
 That rule has its own duration leaf for patients whose records end
 at index 4.
 
-The two full-cohort fits have different shapes. TpT has
-depth two, three ordinary leaves and two duration leaves. Last-visit
-CART has depth three and four ordinary leaves. It also splits on albumin
-first (threshold 3.215) and bilirubin next, but each rule uses the last
-available value, regardless of which visit supplied it. Prothrombin time
-and AST were available to both trees and win no split in either refit.
+The full-cohort fits select similar biomarkers but different rules.
+TpT has depth two, three ordinary leaves and two duration leaves.
+It tests albumin at visit index 4 (threshold 3.415), then bilirubin at
+index 5 (1.15). Last-visit CART has depth three and four leaves: it
+tests albumin at 3.215, then bilirubin at 1.65 and 0.85. CART with
+timing keeps the first two rules but replaces the last bilirubin
+split with a split at day 1,498.5. Each CART biomarker rule uses the
+last available value, regardless of which visit supplied it.
+Prothrombin time and AST were available to all three trees but were
+not selected.
+
+Bilirubin also appears in the survival trees shown in the
+`LTRCtrees` vignette [@fu2025ltrcvignette]. LTRCART and LTRCIT select
+age and log-bilirubin; their displayed root cutoffs are respectively
+$\log(\mathrm{bili})<1.4$ and $\log(\mathrm{bili})\le 2.128$,
+or about 4.1 and 8.4 on the original scale, compared with 1.15 in our TpT.
+The vignette is a separate survival analysis of all 312 patients with
+different predictors and a death-only endpoint, so its cutoffs are not
+directly comparable to ours.
 
 ```{python}
 #| echo: false
@@ -364,7 +383,8 @@ many comparable training patients contributed to the prediction. The
 AUC comparison combines two differences: the split rule and the
 information available to it. We cannot tell from this comparison how
 much of the gap comes from earlier biomarker values and how much
-from the pattern of recorded visits.
+from the pattern of recorded visits. Duration leaves are exempt from the
+ordinary-leaf minimum, so the models' effective capacities are not matched.
 
 For this application, the next question is how the comparison changes
 when patients with censored outcomes can contribute to the evaluation,

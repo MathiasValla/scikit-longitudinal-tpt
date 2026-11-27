@@ -24,7 +24,7 @@ _{{< meta description >}}_
 
 - `main.qmd`: Quarto source for the article.
 - `scripts/reproduce.sh`: builds the environment and renders the article.
-- `environment.yml`: frozen Python environment used for the examples.
+- `environment.yml`: specified Python environment used for the examples.
 - `setup-env-ci.sh`: environment-setup hook for Computo's GitHub Actions workflow.
 - `setup-render-ci.sh`: render-step hook for Computo's GitHub Actions workflow.
 - `scripts/build_tpt_backend.py`: rebuilds the pinned backend with the
